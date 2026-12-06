@@ -239,7 +239,7 @@ impl Streaming {
                 .with_sync_forced(sync_set);
         let mut doctor = doctor::Doctor::default();
         doctor.receive_buffer = session.video_receive_buffer();
-        let direct_motion = direct_motion::DirectMotion::new(session.input_handle(), facts.touch);
+        let direct_motion = direct_motion::DirectMotion::new(session.input_handle(), facts.touch || facts.role == AppRole::InputOnly);
         let warp_presenter = facts.frame_warp.clone().map(|warp| {
             if facts.fps > 0 {
                 warp.set_fps(facts.fps as f32);
@@ -454,6 +454,7 @@ impl Streaming {
             touch: touch::Touch::default(),
             touchpad: touchpad::Touchpad::default(),
             captured: false,
+            host_input_paused: false,
             fullscreen: false,
             offset: ClockOffset::default(),
             capture_clock: CaptureClockTracker::default(),

@@ -540,6 +540,7 @@ pub struct Streaming {
     touch: touch::Touch,
     touchpad: touchpad::Touchpad,
     captured: bool,
+    host_input_paused: bool,
     /// Whether the window was full screen at the last pass (`follow_fullscreen`).
     fullscreen: bool,
     /// Absolute input (Desktop pointer); in automatic mouse mode, its decision as applied.

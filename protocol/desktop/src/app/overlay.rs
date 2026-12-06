@@ -144,6 +144,8 @@ pub(crate) struct StreamOverlay {
     pub(crate) control_center_scale: u32,
     /// Optional draggable translucent ruby orb that opens the Control Center on click.
     pub(crate) floating_orb: ui::stream_hud::FloatingOrbState,
+    pub(super) remote_disconnect: super::remote_input_hold::Hold,
+    remote_keyboard: bool,
 }
 
 impl StreamOverlay {
@@ -285,6 +287,9 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
         }
         return false;
     }
+    if s.menu_visible || curtain.is_some() || !s.is_focused() {
+        overlay.remote_disconnect.update(0.0, false);
+    }
     let output = gui.run(window, renderer, |ui| {
         let ctx = ui.ctx().clone();
         // The curtain in the root layer, opaque over the picture; the menu and the toasts draw over it.
@@ -325,11 +330,54 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                     }
                 });
             });
-        } else if input_only {
+        } else if input_only && !s.menu_visible && curtain.is_none() {
             ui::stream_hud::prompt(&ctx, "input-only", |ui| {
                 ui::stream_hud::heading(ui, tr("Remote Input connected"));
                 ui::stream_hud::line(ui, &title);
-                ui::stream_hud::line(ui, tr("Keyboard, mouse and controllers control the PC."));
+                ui.horizontal_wrapped(|ui| {
+                    let paused = s.host_input_paused();
+                    if ui.add_enabled(!paused, egui::Button::new(tr("Keyboard")).min_size(egui::vec2(112.0, 46.0))).clicked() {
+                        overlay.remote_keyboard = !overlay.remote_keyboard;
+                    }
+                    let control = if paused { tr("Control: Deck") } else { tr("Control: PC") };
+                    if ui.add(egui::Button::new(control).min_size(egui::vec2(126.0, 46.0))).clicked() {
+                        s.toggle_host_input(window, pads);
+                        overlay.remote_keyboard = false;
+                    }
+                    if ui.add_enabled(!paused, egui::Button::new(tr("Send Guide")).min_size(egui::vec2(100.0, 46.0))).clicked() {
+                        s.send_host_guide(pads);
+                    }
+                    let disconnect = ui.add(egui::Button::new(tr("Hold to disconnect")).min_size(egui::vec2(148.0, 46.0)));
+                    let held = disconnect.is_pointer_button_down_on() && disconnect.contains_pointer() && s.is_focused();
+                    let progress = overlay.remote_disconnect.update(ctx.input(|input| input.time), held);
+                    if held {
+                        ctx.request_repaint();
+                        s.needs_redraw = true;
+                    }
+                    if progress >= 1.0 {
+                        s.exit = Some(Exit::User);
+                    }
+                    ui.add(egui::ProgressBar::new(progress).desired_width(126.0));
+                });
+                if overlay.remote_keyboard && !s.host_input_paused() {
+                    for row in ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"] {
+                        ui.horizontal_wrapped(|ui| {
+                            for letter in row.chars() {
+                                let key = letter.to_string();
+                                if ui.add(egui::Button::new(key.as_str()).min_size(egui::vec2(38.0, 39.0))).clicked() {
+                                    s.remote_keyboard_key(&key);
+                                }
+                            }
+                        });
+                    }
+                    ui.horizontal(|ui| {
+                        for (label, key) in [(tr("Space"), " "), (tr("Backspace"), "Backspace"), (tr("Enter"), "Enter")] {
+                            if ui.add(egui::Button::new(label).min_size(egui::vec2(80.0, 42.0))).clicked() {
+                                s.remote_keyboard_key(key);
+                            }
+                        }
+                    });
+                }
                 if let Some(keys) = shortcuts::chord_for(Scope::Stream, Action::Disconnect) {
                     ui::stream_hud::line(ui, &trf("{} disconnects", &[&keys.text()]));
                 }

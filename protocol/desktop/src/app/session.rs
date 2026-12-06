@@ -1038,6 +1038,25 @@ impl App {
                 ui::stream_hud::OrbPointerRouting::PassToStream => {}
             }
         }
+        if matches!(kind, SDL_EVENT_WINDOW_FOCUS_LOST | SDL_EVENT_FINGER_CANCELED) {
+            self.overlay.remote_disconnect.update(0.0, false);
+        }
+        // The input-only dashboard owns touchscreen events even while the PC owns the trackpads.
+        if streaming.facts.role == nightjar_core::http::AppRole::InputOnly && !streaming.menu_visible {
+            let local_pointer = unsafe {
+                match kind {
+                    SDL_EVENT_FINGER_DOWN | SDL_EVENT_FINGER_MOTION | SDL_EVENT_FINGER_UP | SDL_EVENT_FINGER_CANCELED => true,
+                    SDL_EVENT_MOUSE_MOTION => streaming.host_input_paused() || event.motion.which == SDL_TOUCH_MOUSEID,
+                    SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP => streaming.host_input_paused() || event.button.which == SDL_TOUCH_MOUSEID,
+                    _ => false,
+                }
+            };
+            if local_pointer {
+                self.gui.handle(event, Scale::of(self.window));
+                streaming.needs_redraw = true;
+                return;
+            }
+        }
         // Microphone only's window has its own buttons; its chords still reach the stream. The
         // launch curtain's buttons take the pointer while it is down.
         let curtain = streaming.curtain_takes_pointer()

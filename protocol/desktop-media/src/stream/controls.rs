@@ -381,7 +381,7 @@ impl Streaming {
     /// Whether this stream captures the mouse and keyboard: not a view-only remote monitor, and
     /// not Microphone only, which sends nothing but the microphone.
     pub(super) fn takes_input(&self) -> bool {
-        self.facts.role != AppRole::RemoteMonitor && !self.plan.mic_only
+        !self.host_input_paused && self.facts.role != AppRole::RemoteMonitor && !self.plan.mic_only
     }
 
     /// What the cursor request (`0x5540`) depends on now.
@@ -469,6 +469,50 @@ impl Streaming {
                 }
             }
         }
+    }
+
+    pub fn host_input_paused(&self) -> bool {
+        self.host_input_paused
+    }
+
+    pub fn toggle_host_input(&mut self, window: *mut SDL_Window, pads: &mut Gamepads) {
+        self.host_input_paused = !self.host_input_paused;
+        if self.host_input_paused {
+            pads.set_deck_imu_sending(false);
+            self.set_capture(window, false);
+            self.raise_all_keys();
+            self.session.input(|q| pads.release(q));
+            pads.stop_rumble();
+        } else {
+            self.set_capture(window, !self.menu_visible);
+        }
+        self.needs_redraw = true;
+    }
+
+    pub fn send_host_guide(&mut self, pads: &mut Gamepads) {
+        if !self.host_input_paused && self.focused {
+            let mut sent = false;
+            self.session.input(|q| sent = pads.tap_host_guide(q));
+            if !sent {
+                self.show_toast("No active controller can send Guide");
+            }
+        }
+    }
+
+    pub fn remote_keyboard_key(&mut self, text: &str) {
+        if self.host_input_paused || !self.focused {
+            return;
+        }
+        self.session.input(|q| {
+            match text {
+                "Backspace" | "Enter" => {
+                    let code = if text == "Enter" { 0x800d } else { 0x8008 };
+                    let _ = q.send_keyboard(code, true, 0, 0);
+                    let _ = q.send_keyboard(code, false, 0, 0);
+                }
+                text => { let _ = q.send_text(text); }
+            }
+        });
     }
 
     /// Mouse capture: relative motion with a hidden, confined pointer.

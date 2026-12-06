@@ -10,6 +10,19 @@ use super::protocol::send_state;
 use super::{Action, Gamepads, Pad, quit_mask};
 
 impl Gamepads {
+    pub(crate) fn tap_host_guide(&mut self, queue: &mut InputQueue) -> bool {
+        let settings = self.pad_settings();
+        let mask = self.active_mask();
+        let Some(pad) = self.pads.iter_mut().find(|pad| pad.announced && matches!(pad.guide, Guide::Up)) else {
+            return false;
+        };
+        pad.raw_buttons |= pad.guide_bit;
+        pad.guide = Guide::Tapped(std::time::Instant::now());
+        pad.update(settings);
+        send_state(pad, mask, queue);
+        true
+    }
+
     pub fn release(&mut self, queue: &mut InputQueue) {
         self.set_deck_imu_sending(false);
         let mask = self.active_mask();

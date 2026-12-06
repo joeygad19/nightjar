@@ -131,7 +131,7 @@ impl Streaming {
             }),
             clicks: (ours && !self.absolute).then_some(direct_motion::ClickRules { nav_buttons: self.settings.mouse_nav_buttons }),
             // The launch curtain's A and B are the main loop's (`curtain_press`).
-            pads: !self.menu_visible && !self.curtain_down() && self.facts.role != AppRole::RemoteMonitor && self.settings.controllers && !self.plan.mic_only
+            pads: !self.host_input_paused && !self.menu_visible && !self.curtain_down() && self.facts.role != AppRole::RemoteMonitor && self.settings.controllers && !self.plan.mic_only
                 && (focused || self.settings.background_controllers),
         }
     }
@@ -398,7 +398,7 @@ impl Streaming {
                     // present: only its action is left.
                     let acted = direct_motion::acted(event);
                     let focused = SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS != 0;
-                    let allowed = self.facts.role != AppRole::RemoteMonitor
+                    let allowed = !self.host_input_paused && self.facts.role != AppRole::RemoteMonitor
                         && self.settings.controllers
                         && (focused || self.settings.background_controllers);
                     if acted.is_none() && !allowed {

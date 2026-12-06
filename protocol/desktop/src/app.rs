@@ -12,6 +12,7 @@ mod launch;
 mod launch_probe;
 mod launcher;
 mod overlay;
+mod remote_input_hold;
 mod renderer;
 mod session;
 mod win_renderer;
