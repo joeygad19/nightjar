@@ -146,6 +146,7 @@ pub(crate) struct StreamOverlay {
     pub(crate) floating_orb: ui::stream_hud::FloatingOrbState,
     pub(super) remote_disconnect: super::remote_input_hold::Hold,
     remote_keyboard: bool,
+    pub(super) remote_finger: Option<(i64, i64)>,
 }
 
 impl StreamOverlay {

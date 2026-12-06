@@ -1038,19 +1038,58 @@ impl App {
                 ui::stream_hud::OrbPointerRouting::PassToStream => {}
             }
         }
-        if matches!(kind, SDL_EVENT_WINDOW_FOCUS_LOST | SDL_EVENT_FINGER_CANCELED) {
+        if kind == SDL_EVENT_WINDOW_FOCUS_LOST {
             self.overlay.remote_disconnect.update(0.0, false);
+            if self.overlay.remote_finger.take().is_some() {
+                self.gui.push(egui::Event::PointerButton { pos: egui::pos2(-1.0, -1.0), button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+                self.gui.pointer_gone();
+            }
         }
         // The input-only dashboard owns touchscreen events even while the PC owns the trackpads.
         if streaming.facts.role == nightjar_core::http::AppRole::InputOnly && !streaming.menu_visible {
+            if matches!(kind, SDL_EVENT_FINGER_DOWN | SDL_EVENT_FINGER_MOTION | SDL_EVENT_FINGER_UP | SDL_EVENT_FINGER_CANCELED) {
+                // Gamescope/SDL can deliver raw touch without a synthetic mouse while relative input is captured.
+                let finger = unsafe { event.tfinger };
+                let identity = (finger.touchID.0 as i64, finger.fingerID.0 as i64);
+                let scale = Scale::of(self.window);
+                let xy = scale.point(finger.x * scale.size.x, finger.y * scale.size.y);
+                let pos = egui::pos2(xy.x, xy.y) / self.gui.ctx.zoom_factor();
+                if kind == SDL_EVENT_FINGER_DOWN && self.overlay.remote_finger.is_none() {
+                    self.overlay.remote_finger = Some(identity);
+                    self.gui.push(egui::Event::PointerMoved(pos));
+                    self.gui.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+                } else if self.overlay.remote_finger == Some(identity) {
+                    self.gui.push(egui::Event::PointerMoved(pos));
+                    if kind == SDL_EVENT_FINGER_UP || kind == SDL_EVENT_FINGER_CANCELED {
+                        self.overlay.remote_finger = None;
+                        let pos = if kind == SDL_EVENT_FINGER_CANCELED {
+                            self.overlay.remote_disconnect.update(0.0, false);
+                            egui::pos2(-1.0, -1.0)
+                        } else { pos };
+                        self.gui.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+                        self.gui.pointer_gone();
+                    }
+                }
+                streaming.needs_redraw = true;
+                return;
+            }
             let local_pointer = unsafe {
                 match kind {
-                    SDL_EVENT_FINGER_DOWN | SDL_EVENT_FINGER_MOTION | SDL_EVENT_FINGER_UP | SDL_EVENT_FINGER_CANCELED => true,
                     SDL_EVENT_MOUSE_MOTION => streaming.host_input_paused() || event.motion.which == SDL_TOUCH_MOUSEID,
                     SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP => streaming.host_input_paused() || event.button.which == SDL_TOUCH_MOUSEID,
                     _ => false,
                 }
             };
+            let duplicate_touch_mouse = unsafe {
+                match kind {
+                    SDL_EVENT_MOUSE_MOTION => event.motion.which == SDL_TOUCH_MOUSEID,
+                    SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP => event.button.which == SDL_TOUCH_MOUSEID,
+                    _ => false,
+                }
+            };
+            if duplicate_touch_mouse {
+                return;
+            }
             if local_pointer {
                 self.gui.handle(event, Scale::of(self.window));
                 streaming.needs_redraw = true;
