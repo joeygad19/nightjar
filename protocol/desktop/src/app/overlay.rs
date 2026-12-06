@@ -291,7 +291,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
         }
         return false;
     }
-    if s.menu_visible || curtain.is_some() || !s.is_focused() {
+    if s.menu_visible || curtain.is_some() {
         overlay.remote_disconnect.update(0.0, false);
     }
     let output = gui.run(window, renderer, |ui| {
@@ -341,7 +341,8 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                 ui::stream_hud::line(ui, tr("Click both sticks to switch Deck / PC control"));
                 #[cfg(target_os = "linux")]
                 if s.usb.is_none() {
-                    ui::stream_hud::line(ui, tr("Exclusive USB control requires USB forwarding on this Deck and permission on the PC."));
+                    ui.add_enabled(false, egui::Button::new(tr("Exclusive USB control")).min_size(egui::vec2(180.0, 46.0)));
+                    ui::stream_hud::line(ui, s.usb_refused.unwrap_or(tr("Enable USB forwarding in Nightjar and allow USB devices for Nightjar on the PC.")));
                 }
                 #[cfg(target_os = "linux")]
                 if let Some(panel) = s.usb.as_mut() {
@@ -371,6 +372,10 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                         }
                         ui::stream_hud::line(ui, tr("Use the touchscreen to return the controller or disconnect."));
                     }
+                    if overlay.exclusive_deck_busid.is_none() && !panel.local().iter().any(|d| d.vid == 0x28de && d.pid == 0x1205) {
+                        ui.add_enabled(false, egui::Button::new(tr("Exclusive USB control")).min_size(egui::vec2(180.0, 46.0)));
+                        ui::stream_hud::line(ui, tr("No built-in Steam Deck controller is available to attach."));
+                    }
                     if let Some(error) = &panel.error {
                         ui::stream_hud::line(ui, error);
                     }
@@ -389,7 +394,12 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                         s.send_host_guide(pads);
                     }
                     let disconnect = ui.add(egui::Button::new(tr("Hold to disconnect")).min_size(egui::vec2(148.0, 46.0)));
-                    let held = disconnect.is_pointer_button_down_on() && disconnect.contains_pointer() && s.is_focused();
+                    let held = ctx.input(|input| {
+                        input.focused
+                            && input.pointer.primary_down()
+                            && input.pointer.press_origin().is_some_and(|pos| disconnect.rect.contains(pos))
+                            && input.pointer.interact_pos().is_some_and(|pos| disconnect.rect.contains(pos))
+                    });
                     let progress = overlay.remote_disconnect.update(ctx.input(|input| input.time), held);
                     if held {
                         ctx.request_repaint();
@@ -398,7 +408,9 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                     if progress >= 1.0 {
                         s.exit = Some(Exit::User);
                     }
-                    ui.add(egui::ProgressBar::new(progress).desired_width(126.0));
+                    if progress > 0.0 {
+                        ui.add(egui::ProgressBar::new(progress).desired_width(126.0));
+                    }
                 });
                 if overlay.remote_keyboard && !s.host_input_paused() {
                     for row in ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"] {
