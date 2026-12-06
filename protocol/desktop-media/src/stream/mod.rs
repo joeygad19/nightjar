@@ -256,6 +256,21 @@ const MSG_SHORTCUT_NOT_SENT: &str = en("Shortcut was not sent: {}");
 /// `nightjar-policy`.
 pub(super) use nightjar_policy::recovery::{automatic_bitrate_start, reconnect_bitrate_start};
 
+struct PcControlMarker(std::path::PathBuf);
+
+impl PcControlMarker {
+    fn enter(role: AppRole) -> Option<Self> {
+        if role != AppRole::InputOnly { return None; }
+        let path = std::path::PathBuf::from(std::env::var_os("NIGHTJAR_PC_CONTROL_MARKER")?);
+        std::fs::File::create_new(&path).ok()?;
+        Some(Self(path))
+    }
+}
+
+impl Drop for PcControlMarker {
+    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+}
+
 pub struct Streaming {
     pub session: Session,
     pub shared: Arc<Shared>,
@@ -541,6 +556,7 @@ pub struct Streaming {
     touchpad: touchpad::Touchpad,
     captured: bool,
     host_input_paused: bool,
+    pc_control_marker: Option<PcControlMarker>,
     /// Whether the window was full screen at the last pass (`follow_fullscreen`).
     fullscreen: bool,
     /// Absolute input (Desktop pointer); in automatic mouse mode, its decision as applied.

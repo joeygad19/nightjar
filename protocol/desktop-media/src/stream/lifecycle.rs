@@ -278,6 +278,7 @@ impl Streaming {
             }),
             Instant::now(),
         );
+        let pc_control_marker = PcControlMarker::enter(facts.role);
         let mut streaming = Self {
             usb,
             usb_refused,
@@ -455,6 +456,7 @@ impl Streaming {
             touchpad: touchpad::Touchpad::default(),
             captured: false,
             host_input_paused: false,
+            pc_control_marker,
             fullscreen: false,
             offset: ClockOffset::default(),
             capture_clock: CaptureClockTracker::default(),

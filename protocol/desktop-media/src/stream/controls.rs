@@ -478,12 +478,14 @@ impl Streaming {
     pub fn toggle_host_input(&mut self, window: *mut SDL_Window, pads: &mut Gamepads) {
         self.host_input_paused = !self.host_input_paused;
         if self.host_input_paused {
+            self.pc_control_marker = None;
             pads.set_deck_imu_sending(false);
             self.set_capture(window, false);
             self.raise_all_keys();
             self.session.input(|q| pads.release(q));
             pads.stop_rumble();
         } else {
+            self.pc_control_marker = PcControlMarker::enter(self.facts.role);
             self.set_capture(window, !self.menu_visible);
         }
         self.needs_redraw = true;
