@@ -147,6 +147,8 @@ pub(crate) struct StreamOverlay {
     pub(super) remote_disconnect: super::remote_input_hold::Hold,
     remote_keyboard: bool,
     pub(super) remote_finger: Option<(i64, i64)>,
+    #[cfg(target_os = "linux")]
+    exclusive_deck_busid: Option<String>,
     pub(super) remote_stick_clicks: std::collections::HashMap<u32, u8>,
 }
 
@@ -337,6 +339,38 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                 ui::stream_hud::heading(ui, tr("Remote Input connected"));
                 ui::stream_hud::line(ui, &title);
                 ui::stream_hud::line(ui, tr("Click both sticks to switch Deck / PC control"));
+                #[cfg(target_os = "linux")]
+                if let Some(panel) = s.usb.as_mut() {
+                    if let Some(error) = panel.take_opening_failed() {
+                        panel.error = Some(error);
+                    }
+                    let deck = {
+                        let mut devices = panel.local().iter().filter(|d| d.vid == 0x28de && d.pid == 0x1205);
+                        let first = devices.next().cloned();
+                        if devices.next().is_none() { first } else { None }
+                    };
+                    let active = overlay.exclusive_deck_busid.as_ref().and_then(|busid| {
+                        panel.attachments().into_iter().rev().find(|a| &a.busid == busid && a.is_active())
+                    });
+                    if let Some(attachment) = active {
+                        ui::stream_hud::line(ui, nightjar_desktop_media::usb::phase_label(&attachment.phase));
+                        if ui.button(tr("Return controller to Deck")).clicked() {
+                            panel.detach(attachment.request_id);
+                            overlay.exclusive_deck_busid = None;
+                        }
+                    } else if let Some(device) = deck {
+                        let opening = panel.is_opening(&device);
+                        let label = if opening { tr("Opening Deck controller…") } else { tr("Exclusive USB control") };
+                        if ui.add_enabled(!opening, egui::Button::new(label).min_size(egui::vec2(180.0, 46.0))).clicked() {
+                            overlay.exclusive_deck_busid = Some(device.busid.clone());
+                            panel.attach(&device);
+                        }
+                        ui::stream_hud::line(ui, tr("Use the touchscreen to return the controller or disconnect."));
+                    }
+                    if let Some(error) = &panel.error {
+                        ui::stream_hud::line(ui, error);
+                    }
+                }
                 ui.horizontal_wrapped(|ui| {
                     let paused = s.host_input_paused();
                     if ui.add_enabled(!paused, egui::Button::new(tr("Keyboard")).min_size(egui::vec2(112.0, 46.0))).clicked() {
