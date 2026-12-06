@@ -340,6 +340,10 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                 ui::stream_hud::line(ui, &title);
                 ui::stream_hud::line(ui, tr("Click both sticks to switch Deck / PC control"));
                 #[cfg(target_os = "linux")]
+                if s.usb.is_none() {
+                    ui::stream_hud::line(ui, tr("Exclusive USB control requires USB forwarding on this Deck and permission on the PC."));
+                }
+                #[cfg(target_os = "linux")]
                 if let Some(panel) = s.usb.as_mut() {
                     if let Some(error) = panel.take_opening_failed() {
                         panel.error = Some(error);
@@ -353,7 +357,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                         panel.attachments().into_iter().rev().find(|a| &a.busid == busid && a.is_active())
                     });
                     if let Some(attachment) = active {
-                        ui::stream_hud::line(ui, nightjar_desktop_media::usb::phase_label(&attachment.phase));
+                        ui::stream_hud::line(ui, &nightjar_desktop_media::usb::phase_label(&attachment.phase));
                         if ui.button(tr("Return controller to Deck")).clicked() {
                             panel.detach(attachment.request_id);
                             overlay.exclusive_deck_busid = None;
