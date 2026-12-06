@@ -163,13 +163,22 @@ pub fn toast(ctx: &Context, text_: &str) -> Rect {
 /// Between a prompt's edge and its lines.
 const PROMPT_MARGIN: Margin = Margin::symmetric(24, 20);
 
-/// A prompt in the middle of a stream without a picture: `add` lays out its lines and buttons.
+/// A prompt in the middle of a stream without a picture.
 pub fn prompt<R>(ctx: &Context, id: &'static str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    place_prompt(ctx, id, Align2::CENTER_CENTER, Vec2::ZERO, 560.0, add)
+}
+
+/// Keep the Remote Input controls above the on-screen keyboard.
+pub fn remote_input_prompt<R>(ctx: &Context, id: &'static str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    place_prompt(ctx, id, Align2::CENTER_TOP, Vec2::new(0.0, 22.0), 940.0, add)
+}
+
+fn place_prompt<R>(ctx: &Context, id: &'static str, align: Align2, offset: Vec2, max_width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Area::new(Id::unique(id))
         .fade_in(false)
-        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .anchor(align, offset)
         .show(ctx, |ui| {
-            ui.set_max_width((ctx.content_rect().width() - 64.0).clamp(160.0, 560.0));
+            ui.set_max_width((ctx.content_rect().width() - 64.0).clamp(160.0, max_width));
             capsule(ui, PROMPT_MARGIN, CAPSULE_RADIUS, add)
         })
         .inner

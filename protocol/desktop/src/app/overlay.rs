@@ -335,13 +335,15 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                 });
             });
         } else if input_only && !s.menu_visible && curtain.is_none() {
-            ui::stream_hud::prompt(&ctx, "input-only", |ui| {
+            ui::stream_hud::remote_input_prompt(&ctx, "input-only", |ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
+                ui.style_mut().override_font_id = Some(egui::FontId::proportional(19.0));
                 ui::stream_hud::heading(ui, tr("Remote Input connected"));
                 ui::stream_hud::line(ui, &title);
                 ui::stream_hud::line(ui, tr("Click both sticks to switch Deck / PC control"));
                 #[cfg(target_os = "linux")]
                 if s.usb.is_none() {
-                    ui.add_enabled(false, egui::Button::new(tr("Exclusive USB control")).min_size(egui::vec2(180.0, 46.0)));
+                    ui.add_enabled(false, egui::Button::new(tr("Exclusive USB control")).min_size(egui::vec2(220.0, 60.0)));
                     ui::stream_hud::line(ui, s.usb_refused.unwrap_or(tr("Enable USB forwarding in Nightjar and allow USB devices for Nightjar on the PC.")));
                 }
                 #[cfg(target_os = "linux")]
@@ -359,21 +361,21 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                     });
                     if let Some(attachment) = active {
                         ui::stream_hud::line(ui, &nightjar_desktop_media::usb::phase_label(&attachment.phase));
-                        if ui.button(tr("Return controller to Deck")).clicked() {
+                        if ui.add(egui::Button::new(tr("Return controller to Deck")).min_size(egui::vec2(220.0, 60.0))).clicked() {
                             panel.detach(attachment.request_id);
                             overlay.exclusive_deck_busid = None;
                         }
                     } else if let Some(device) = deck {
                         let opening = panel.is_opening(&device);
                         let label = if opening { tr("Opening Deck controller…") } else { tr("Exclusive USB control") };
-                        if ui.add_enabled(!opening, egui::Button::new(label).min_size(egui::vec2(180.0, 46.0))).clicked() {
+                        if ui.add_enabled(!opening, egui::Button::new(label).min_size(egui::vec2(220.0, 60.0))).clicked() {
                             overlay.exclusive_deck_busid = Some(device.busid.clone());
                             panel.attach(&device);
                         }
                         ui::stream_hud::line(ui, tr("Use the touchscreen to return the controller or disconnect."));
                     }
                     if overlay.exclusive_deck_busid.is_none() && !panel.local().iter().any(|d| d.vid == 0x28de && d.pid == 0x1205) {
-                        ui.add_enabled(false, egui::Button::new(tr("Exclusive USB control")).min_size(egui::vec2(180.0, 46.0)));
+                        ui.add_enabled(false, egui::Button::new(tr("Exclusive USB control")).min_size(egui::vec2(220.0, 60.0)));
                         ui::stream_hud::line(ui, tr("No built-in Steam Deck controller is available to attach."));
                     }
                     if let Some(error) = &panel.error {
@@ -382,18 +384,18 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                 }
                 ui.horizontal_wrapped(|ui| {
                     let paused = s.host_input_paused();
-                    if ui.add_enabled(!paused, egui::Button::new(tr("Keyboard")).min_size(egui::vec2(112.0, 46.0))).clicked() {
+                    if ui.add_enabled(!paused, egui::Button::new(tr("Keyboard")).min_size(egui::vec2(146.0, 60.0))).clicked() {
                         overlay.remote_keyboard = !overlay.remote_keyboard;
                     }
                     let control = if paused { tr("Control: Deck") } else { tr("Control: PC") };
-                    if ui.add(egui::Button::new(control).min_size(egui::vec2(126.0, 46.0))).clicked() {
+                    if ui.add(egui::Button::new(control).min_size(egui::vec2(160.0, 60.0))).clicked() {
                         s.toggle_host_input(window, pads);
                         overlay.remote_keyboard = false;
                     }
-                    if ui.add_enabled(!paused, egui::Button::new(tr("Send Guide")).min_size(egui::vec2(100.0, 46.0))).clicked() {
+                    if ui.add_enabled(!paused, egui::Button::new(tr("Send Guide")).min_size(egui::vec2(136.0, 60.0))).clicked() {
                         s.send_host_guide(pads);
                     }
-                    let disconnect = ui.add(egui::Button::new(tr("Hold to disconnect")).min_size(egui::vec2(148.0, 46.0)));
+                    let disconnect = ui.add(egui::Button::new(tr("Hold to disconnect")).min_size(egui::vec2(188.0, 60.0)));
                     let held = ctx.input(|input| {
                         input.focused
                             && input.pointer.primary_down()
@@ -409,7 +411,11 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                         s.exit = Some(Exit::User);
                     }
                     if progress > 0.0 {
-                        ui.add(egui::ProgressBar::new(progress).desired_width(126.0));
+                        ui.painter().rect_filled(
+                            egui::Rect::from_min_size(disconnect.rect.left_bottom() - egui::vec2(0.0, 5.0), egui::vec2(disconnect.rect.width() * progress, 5.0)),
+                            2.0,
+                            ui.visuals().selection.stroke.color,
+                        );
                     }
                 });
                 if overlay.remote_keyboard && !s.host_input_paused() {
@@ -417,7 +423,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                         ui.horizontal_wrapped(|ui| {
                             for letter in row.chars() {
                                 let key = letter.to_string();
-                                if ui.add(egui::Button::new(key.as_str()).min_size(egui::vec2(38.0, 39.0))).clicked() {
+                                if ui.add(egui::Button::new(key.as_str()).min_size(egui::vec2(51.0, 48.0))).clicked() {
                                     s.remote_keyboard_key(&key);
                                 }
                             }
@@ -425,7 +431,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
                     }
                     ui.horizontal(|ui| {
                         for (label, key) in [(tr("Space"), " "), (tr("Backspace"), "Backspace"), (tr("Enter"), "Enter")] {
-                            if ui.add(egui::Button::new(label).min_size(egui::vec2(80.0, 42.0))).clicked() {
+                            if ui.add(egui::Button::new(label).min_size(egui::vec2(108.0, 50.0))).clicked() {
                                 s.remote_keyboard_key(key);
                             }
                         }
