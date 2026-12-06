@@ -418,6 +418,14 @@ fn full_deck_packet(
 }
 
 #[test]
+fn physical_system_buttons_decode_to_distinct_host_bits() {
+    for (low, high, expected) in [(0x2000, 0, button::SPECIAL), (0, 0x40000, button::MISC), (0, 0, 0)] {
+        let pkt = full_deck_packet(low, high, (0, 0, 0), (0, 0, 0), [0; 3], [0; 3]);
+        assert_eq!(parse_deck_hid_report(&pkt).unwrap().extra_buttons, expected);
+    }
+}
+
+#[test]
 fn parses_trackpads_and_back_grips_with_exact_host_roundtrip() {
     let pkt = full_deck_packet(
         DECK_BTN_L_LEFT_PAD_TOUCH

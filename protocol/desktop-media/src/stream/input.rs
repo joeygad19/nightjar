@@ -141,6 +141,7 @@ impl Streaming {
     /// and flushes any pending back-grip/pad-click button transitions.
     pub fn sync_deck_imu(&self, window: *mut SDL_Window, pads: &mut Gamepads) {
         let sending = self.direct_rules(window).pads && !self.quick_suspend.paused();
+        pads.set_deck_system_buttons(self.facts.role == AppRole::InputOnly);
         pads.set_deck_imu_sending(sending);
         if sending {
             let input = self.session.input_handle();

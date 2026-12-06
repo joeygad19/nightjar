@@ -117,6 +117,13 @@ pub(super) fn parse_deck_hid_report(report: &[u8]) -> Option<DeckHidSample> {
     if buttons_h & DECK_BTN_H_L4 != 0 {
         extra_buttons |= button::PADDLE2;
     }
+    // Physical Steam and Quick Access bits from SDL's Steam Deck HID descriptor.
+    if buttons_l & 0x0000_2000 != 0 {
+        extra_buttons |= button::SPECIAL;
+    }
+    if buttons_h & 0x0004_0000 != 0 {
+        extra_buttons |= button::MISC;
+    }
     if buttons_l & DECK_BTN_L_R5 != 0 {
         extra_buttons |= button::PADDLE3;
     }
@@ -338,6 +345,7 @@ impl DeckTouchTracker {
 pub(super) struct DeckImuShared {
     stop: AtomicBool,
     sending: AtomicBool,
+    system_buttons: AtomicBool,
     refused: AtomicBool,
     /// True when activated on demand by an explicit host `SetMotionEventState` request
     /// (e.g. virtual Steam Deck attached over `usbip-win2`), allowing `Automatic` (`CTYPE_UNKNOWN`)
@@ -509,11 +517,17 @@ impl DeckImuShared {
             .clone();
         let allowed = active && self.allows_input(&mapping);
         let touch_allowed = active && self.allows_touchpads(&mapping);
+        let system_mask = button::SPECIAL | button::MISC;
+        let extras = if self.system_buttons.load(Ordering::Acquire) {
+            sample.extra_buttons
+        } else {
+            sample.extra_buttons & !system_mask
+        };
         let extra = if allowed {
             if touch_allowed {
-                sample.extra_buttons
+                extras
             } else {
-                sample.extra_buttons & !button::TOUCHPAD
+                extras & !button::TOUCHPAD
             }
         } else {
             0
@@ -923,6 +937,14 @@ impl Gamepads {
         imu.set_sending(sending);
         pad.deck_imu = Some(imu);
         true
+    }
+
+    pub(crate) fn set_deck_system_buttons(&self, enabled: bool) {
+        for pad in &self.pads {
+            if let Some(imu) = &pad.deck_imu {
+                imu.shared.system_buttons.store(enabled, Ordering::Release);
+            }
+        }
     }
 
     pub(crate) fn set_deck_imu_sending(&mut self, sending: bool) {

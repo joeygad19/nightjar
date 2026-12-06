@@ -1045,6 +1045,36 @@ impl App {
                 self.gui.pointer_gone();
             }
         }
+        if kind == SDL_EVENT_WINDOW_FOCUS_LOST {
+            self.overlay.remote_stick_clicks.clear();
+        }
+        if kind == SDL_EVENT_GAMEPAD_REMOVED {
+            self.overlay.remote_stick_clicks.remove(&unsafe { event.gdevice.which.0 });
+        }
+        if streaming.facts.role == nightjar_core::http::AppRole::InputOnly
+            && !streaming.menu_visible
+            && matches!(kind, SDL_EVENT_GAMEPAD_BUTTON_DOWN | SDL_EVENT_GAMEPAD_BUTTON_UP)
+        {
+            let b = unsafe { event.gbutton };
+            let bit = match i32::from(b.button) {
+                n if n == SDL_GAMEPAD_BUTTON_LEFT_STICK.0 => 1,
+                n if n == SDL_GAMEPAD_BUTTON_RIGHT_STICK.0 => 2,
+                _ => 0,
+            };
+            if bit != 0 {
+                let held = self.overlay.remote_stick_clicks.entry(b.which.0).or_default();
+                if b.down {
+                    let chord = *held != 3 && (*held | bit) == 3;
+                    *held |= bit;
+                    if chord {
+                        streaming.toggle_host_input(self.window, &mut self.pads);
+                        return;
+                    }
+                } else {
+                    *held &= !bit;
+                }
+            }
+        }
         // The input-only dashboard owns touchscreen events even while the PC owns the trackpads.
         if streaming.facts.role == nightjar_core::http::AppRole::InputOnly && !streaming.menu_visible {
             if matches!(kind, SDL_EVENT_FINGER_DOWN | SDL_EVENT_FINGER_MOTION | SDL_EVENT_FINGER_UP | SDL_EVENT_FINGER_CANCELED) {

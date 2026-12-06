@@ -147,6 +147,7 @@ pub(crate) struct StreamOverlay {
     pub(super) remote_disconnect: super::remote_input_hold::Hold,
     remote_keyboard: bool,
     pub(super) remote_finger: Option<(i64, i64)>,
+    pub(super) remote_stick_clicks: std::collections::HashMap<u32, u8>,
 }
 
 impl StreamOverlay {
@@ -335,6 +336,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
             ui::stream_hud::prompt(&ctx, "input-only", |ui| {
                 ui::stream_hud::heading(ui, tr("Remote Input connected"));
                 ui::stream_hud::line(ui, &title);
+                ui::stream_hud::line(ui, tr("Click both sticks to switch Deck / PC control"));
                 ui.horizontal_wrapped(|ui| {
                     let paused = s.host_input_paused();
                     if ui.add_enabled(!paused, egui::Button::new(tr("Keyboard")).min_size(egui::vec2(112.0, 46.0))).clicked() {
