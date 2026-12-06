@@ -268,6 +268,9 @@ impl Streaming {
     /// mouse moved (`delta`, in window units, already summed with the motion SDL had queued), or
     /// the player locked Captured. The motion that switched goes out as relative motion.
     pub(super) fn enter_relative(&mut self, window: *mut SDL_Window, delta: Option<(f32, f32)>) {
+        if self.facts.role == nightjar_core::http::AppRole::InputOnly {
+            return;
+        }
         self.absolute = false;
         if let Some(auto) = self.mouse_auto.as_mut() {
             auto.warp_echo = None;

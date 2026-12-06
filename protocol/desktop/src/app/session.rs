@@ -1103,21 +1103,12 @@ impl App {
                 streaming.needs_redraw = true;
                 return;
             }
-            let local_pointer = unsafe {
-                match kind {
-                    SDL_EVENT_MOUSE_MOTION => streaming.host_input_paused() || event.motion.which == SDL_TOUCH_MOUSEID,
-                    SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP => streaming.host_input_paused() || event.button.which == SDL_TOUCH_MOUSEID,
-                    _ => false,
-                }
-            };
-            let duplicate_touch_mouse = unsafe {
-                match kind {
-                    SDL_EVENT_MOUSE_MOTION => event.motion.which == SDL_TOUCH_MOUSEID,
-                    SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP => event.button.which == SDL_TOUCH_MOUSEID,
-                    _ => false,
-                }
-            };
-            if duplicate_touch_mouse {
+            // Gamescope's X11 backend can present touchscreen input as ordinary mouse events.
+            // Keep every desktop pointer event local; the controller's raw trackpads are separate.
+            let local_pointer = matches!(kind,
+                SDL_EVENT_MOUSE_MOTION | SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP
+                    | SDL_EVENT_MOUSE_WHEEL | SDL_EVENT_WINDOW_MOUSE_LEAVE);
+            if self.overlay.remote_finger.is_some() && local_pointer {
                 return;
             }
             if local_pointer {

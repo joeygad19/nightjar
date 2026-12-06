@@ -129,7 +129,7 @@ impl Streaming {
                 system_keys: self.system_keys(),
                 right_alt_as_meta: self.settings.right_alt_as_meta,
             }),
-            clicks: (ours && !self.absolute).then_some(direct_motion::ClickRules { nav_buttons: self.settings.mouse_nav_buttons }),
+            clicks: (ours && !self.absolute && self.facts.role != AppRole::InputOnly).then_some(direct_motion::ClickRules { nav_buttons: self.settings.mouse_nav_buttons }),
             // The launch curtain's A and B are the main loop's (`curtain_press`).
             pads: !self.host_input_paused && !self.menu_visible && !self.curtain_down() && self.facts.role != AppRole::RemoteMonitor && self.settings.controllers && !self.plan.mic_only
                 && (focused || self.settings.background_controllers),

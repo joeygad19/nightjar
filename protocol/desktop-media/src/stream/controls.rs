@@ -529,7 +529,10 @@ impl Streaming {
         self.sync_cursor_mode(window);
         // SAFETY: a live window.
         unsafe {
-            if self.absolute {
+            if self.facts.role == AppRole::InputOnly {
+                SDL_SetWindowRelativeMouseMode(window, false);
+                SDL_ShowCursor();
+            } else if self.absolute {
                 SDL_SetWindowRelativeMouseMode(window, false);
                 // Automatic mouse mode shows the OS cursor as the PC's state says, below.
                 if !self.cursor.automatic {
@@ -557,7 +560,7 @@ impl Streaming {
             SDL_SetWindowKeyboardGrab(window, sdl_grab);
         }
         self.direct_motion.set_active(
-            on && !self.absolute && self.focused,
+            on && !self.absolute && self.focused && self.facts.role != AppRole::InputOnly,
             self.settings.mouse_speed,
         );
         // Automatic mouse mode & pointer region lock: confinement and Windows IME follow capture.
